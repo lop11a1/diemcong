@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhật Ký Học Tập</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    * {
+      font-family: 'Quicksand', sans-serif;
+    }
+    .tab-active {
+      background: linear-gradient(135deg, var(--primary-action) 0%, var(--secondary-action) 100%);
+      color: white;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .note-card {
+      transition: all 0.3s ease;
+    }
+    .note-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+    .subject-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    .delete-btn {
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .note-card:hover .delete-btn {
+      opacity: 1;
+    }
+    .modal-overlay {
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+    }
+    .dropdown {
+      position: relative;
+    }
+    .dropdown-menu {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: 0.5rem;
+      background: white;
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      z-index: 50;
+      min-width: 180px;
+      display: none;
+      overflow: hidden;
+    }
+    .dropdown-menu.show {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    .dropdown-item {
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .dropdown-item:hover {
+      background: #f3f4f6;
+    }
+    .dropdown-item:not(:last-child) {
+      border-bottom: 1px solid #e5e7eb;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c1c1c1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a1a1a1;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app-container" class="h-full w-full overflow-auto" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+   <div class="min-h-full p-4 md:p-6"><!-- Header -->
+    <header class="text-center mb-4 md:mb-6">
+     <h1 id="main-title" class="text-2xl md:text-4xl font-bold text-white mb-2 drop-shadow-lg">📚 Nhật ký điểm cộng</h1>
+     <p class="text-white font-semibold text-sm md:text-lg mb-1 drop-shadow">Bạn làm được tôi sẽ làm được, bạn thành công tôi sẽ thành công!</p>
+    </header><!-- Date Selector -->
+    <div id="date-selector" class="max-w-4xl mx-auto mb-4 md:mb-6">
+     <div id="date-container" class="rounded-xl md:rounded-2xl p-3 md:p-4 shadow-lg" style="background: #ffffff;">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 md:gap-4">
+       <div class="flex items-center gap-2 md:gap-3"><span class="text-xl md:text-2xl">📅</span> <label class="font-semibold text-sm md:text-base" style="color: #1a1a2e;">Chọn ngày:</label>
+       </div><input type="date" id="date-picker" class="flex-1 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl border-2 focus:outline-none focus:ring-2 transition-all font-medium text-sm md:text-base" style="border-color: #e0e0e0; color: #1a1a2e;"> <button id="today-btn" class="px-4 py-2 md:px-6 md:py-3 rounded-lg md:rounded-xl font-semibold text-white transition-all hover:opacity-90 hover:scale-105 text-sm md:text-base" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"> Hôm nay </button>
+      </div>
+     </div>
+    </div><!-- Month Selector for Summary -->
+    <div id="month-selector" class="hidden max-w-4xl mx-auto mb-4 md:mb-6">
+     <div class="rounded-xl md:rounded-2xl p-3 md:p-4 shadow-lg" style="background: #ffffff;">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 md:gap-4">
+       <div class="flex items-center gap-2 md:gap-3"><span class="text-xl md:text-2xl">📆</span> <label class="font-semibold text-sm md:text-base" style="color: #1a1a2e;">Xem theo tháng:</label>
+       </div><input type="month" id="month-picker" class="flex-1 sm:flex-initial px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl border-2 focus:outline-none focus:ring-2 transition-all font-medium text-sm md:text-base" style="border-color: #e0e0e0; color: #1a1a2e;">
+      </div>
+     </div>
+    </div><!-- Subject Tabs with Dropdown -->
+    <div class="max-w-4xl mx-auto mb-4 md:mb-6">
+     <div id="tabs-container" class="flex flex-wrap justify-center gap-2 md:gap-3"><!-- Chemistry Dropdown -->
+      <div class="dropdown"><button class="tab-btn tab-active px-4 py-2 md:px-6 md:py-3 rounded-lg md:rounded-xl font-semibold transition-all duration-300 text-sm md:text-base" onclick="toggleDropdown('chemistry')" style="background: #f8f9fa; color: #1a1a2e;"> 🧪 <span id="tab-chemistry">Hóa Học</span> <span class="ml-1">▼</span> </button>
+       <div id="dropdown-chemistry" class="dropdown-menu">
+        <div class="dropdown-item" onclick="selectTab('chemistry', 'notes')" style="color: #1a1a2e;"><span>📝</span> Ghi chú
+        </div>
+        <div class="dropdown-item" onclick="selectTab('chemistry', 'summary')" style="color: #1a1a2e;"><span>📊</span> Tổng hợp
+        </div>
+       </div>
+      </div><!-- Physics Dropdown -->
+      <div class="dropdown"><button class="tab-btn px-4 py-2 md:px-6 md:py-3 rounded-lg md:rounded-xl font-semibold transition-all duration-300 text-sm md:text-base" onclick="toggleDropdown('physics')" style="background: #f8f9fa; color: #1a1a2e;"> ⚡ <span id="tab-physics">Vật Lý</span> <span class="ml-1">▼</span> </button>
+       <div id="dropdown-physics" class="dropdown-menu">
+        <div class="dropdown-item" onclick="selectTab('physics', 'notes')" style="color: #1a1a2e;"><span>📝</span> Ghi chú
+        </div>
+        <div class="dropdown-item" onclick="selectTab('physics', 'summary')" style="color: #1a1a2e;"><span>📊</span> Tổng hợp
+        </div>
+       </div>
+      </div><!-- Literature Dropdown -->
+      <div class="dropdown"><button class="tab-btn px-4 py-2 md:px-6 md:py-3 rounded-lg md:rounded-xl font-semibold transition-all duration-300 text-sm md:text-base" onclick="toggleDropdown('literature')" style="background: #f8f9fa; color: #1a1a2e;"> 📖 <span id="tab-literature">Ngữ Văn</span> <span class="ml-1">▼</span> </button>
+       <div id="dropdown-literature" class="dropdown-menu">
+        <div class="dropdown-item" onclick="selectTab('literature', 'notes')" style="color: #1a1a2e;"><span>📝</span> Ghi chú
+        </div>
+        <div class="dropdown-item" onclick="selectTab('literature', 'summary')" style="color: #1a1a2e;"><span>📊</span> Tổng hợp
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- Add Note Section -->
+    <div id="add-note-section" class="max-w-4xl mx-auto mb-4 md:mb-6">
+     <div id="add-note-container" class="rounded-xl md:rounded-2xl p-4 md:p-5 shadow-lg" style="background: #ffffff;">
+      <h3 class="font-bold text-base md:text-lg mb-3 md:mb-4 flex items-center gap-2" style="color: #1a1a2e;"><span class="text-lg md:text-xl">✏️</span> Thêm ghi chú mới</h3><textarea id="note-input" rows="4" class="w-full px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl border-2 focus:outline-none focus:ring-2 transition-all resize-none text-sm md:text-base" placeholder="Nhập nội dung ghi chú của bạn..." style="border-color: #e0e0e0; color: #1a1a2e;"></textarea> <!-- Image Upload Section -->
+      <div class="mt-3 md:mt-4"><label class="flex items-center gap-2 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl border-2 border-dashed cursor-pointer transition-all hover:border-purple-400 text-sm md:text-base" style="border-color: #e0e0e0;"> <span class="text-xl md:text-2xl">📷</span> <span class="font-medium" style="color: #1a1a2e;">Thêm ảnh (chọn ảnh nhỏ để lưu được)</span> <input type="file" id="image-input" accept="image/*" class="hidden"> </label>
+       <div id="image-preview" class="hidden mt-3 md:mt-4 relative"><img id="preview-img" class="w-full h-40 md:h-48 object-cover rounded-lg md:rounded-xl"> <button id="remove-image-btn" type="button" class="absolute top-2 right-2 bg-red-500 text-white w-7 h-7 md:w-8 md:h-8 rounded-full hover:bg-red-600 transition-all text-sm md:text-base">✕</button>
+       </div>
+      </div>
+      <div class="flex justify-end mt-3 md:mt-4"><button id="add-note-btn" class="px-6 py-2 md:px-8 md:py-3 rounded-lg md:rounded-xl font-semibold text-white transition-all hover:opacity-90 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 text-sm md:text-base w-full sm:w-auto justify-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"> <span>➕</span> Lưu ghi chú </button>
+      </div>
+     </div>
+    </div><!-- Notes List -->
+    <div id="notes-view" class="max-w-4xl mx-auto">
+     <div id="notes-container" class="rounded-xl md:rounded-2xl p-4 md:p-5 shadow-lg" style="background: #ffffff;">
+      <h3 class="font-bold text-base md:text-lg mb-3 md:mb-4 flex items-center gap-2" style="color: #1a1a2e;"><span class="text-lg md:text-xl">📝</span> Ghi chú của bạn</h3>
+      <div id="notes-list" class="space-y-3 md:space-y-4"><!-- Notes will be rendered here -->
+      </div>
+      <div id="empty-state" class="text-center py-8 md:py-12">
+       <div class="text-5xl md:text-6xl mb-3 md:mb-4">
+        📭
+       </div>
+       <p class="text-gray-500 font-medium text-sm md:text-base">Chưa có ghi chú nào cho ngày này</p>
+       <p class="text-gray-400 text-xs md:text-sm mt-2">Hãy thêm ghi chú đầu tiên của bạn!</p>
+      </div>
+     </div>
+    </div><!-- Monthly Summary View -->
+    <div id="summary-view" class="hidden max-w-4xl mx-auto">
+     <div class="rounded-xl md:rounded-2xl p-4 md:p-5 shadow-lg" style="background: #ffffff;">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 md:gap-4 mb-4 md:mb-6">
+       <h3 id="summary-title" class="font-bold text-lg md:text-xl flex items-center gap-2" style="color: #1a1a2e;"><span class="text-xl md:text-2xl">📊</span> Tổng hợp Hóa Học theo tháng</h3>
+      </div>
+      <div id="summary-stats" class="mb-4 md:mb-6"><!-- Stats will be rendered here -->
+      </div>
+      <div id="summary-content" class="space-y-3 md:space-y-4"><!-- Summary content will be rendered here -->
+      </div>
+      <div id="summary-empty" class="hidden text-center py-8 md:py-12">
+       <div class="text-5xl md:text-6xl mb-3 md:mb-4">
+        📅
+       </div>
+       <p class="text-gray-500 font-medium text-sm md:text-base">Chưa có dữ liệu cho tháng này</p>
+      </div>
+     </div>
+    </div><!-- Stats -->
+    <div class="max-w-4xl mx-auto mt-4 md:mt-6 mb-4">
+     <div id="stats-container" class="rounded-xl md:rounded-2xl p-3 md:p-4 shadow-lg" style="background: #ffffff;">
+      <div class="flex flex-wrap justify-center gap-4 md:gap-6 text-center">
+       <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">🧪</span> <span class="font-semibold text-sm md:text-base" style="color: #1a1a2e;"><span id="chemistry-count">0</span> ghi chú</span>
+       </div>
+       <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">⚡</span> <span class="font-semibold text-sm md:text-base" style="color: #1a1a2e;"><span id="physics-count">0</span> ghi chú</span>
+       </div>
+       <div class="flex items-center gap-2"><span class="text-xl md:text-2xl">📖</span> <span class="font-semibold text-sm md:text-base" style="color: #1a1a2e;"><span id="literature-count">0</span> ghi chú</span>
+       </div>
+      </div>
+     </div>
+    </div><!-- Limit Warning -->
+    <div id="limit-warning" class="hidden max-w-4xl mx-auto mt-3 md:mt-4">
+     <div class="bg-yellow-100 border-2 border-yellow-400 text-yellow-800 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl text-center font-medium text-sm md:text-base">
+      ⚠️ Bạn đã đạt giới hạn 999 ghi chú. Vui lòng xóa bớt ghi chú cũ để thêm mới.
+     </div>
+    </div><!-- Footer -->
+    <footer class="max-w-4xl mx-auto mt-8 mb-4">
+     <div class="text-center">
+      <p class="text-white font-bold text-lg md:text-xl mb-3 drop-shadow-lg">QUYẾT TÂM! QUYẾT TÂM! QUYẾT TÂM!</p>
+      <p class="text-white/90 font-semibold text-base md:text-lg drop-shadow">LỚP 11A1</p>
+     </div>
+    </footer>
+   </div>
+  </div><!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+   <div class="modal-overlay absolute inset-0" onclick="hideDeleteModal()"></div>
+   <div class="relative bg-white rounded-xl md:rounded-2xl p-5 md:p-6 max-w-sm w-full shadow-2xl mx-4">
+    <h3 class="text-lg md:text-xl font-bold mb-3 md:mb-4 text-center" style="color: #1a1a2e;">🗑️ Xác nhận xóa</h3>
+    <p class="text-gray-600 text-center mb-4 md:mb-6 text-sm md:text-base">Bạn có chắc muốn xóa ghi chú này không?</p>
+    <div class="flex gap-3"><button onclick="hideDeleteModal()" class="flex-1 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl font-semibold border-2 transition-all hover:bg-gray-100 text-sm md:text-base" style="border-color: #e0e0e0; color: #1a1a2e;"> Hủy </button> <button id="confirm-delete-btn" class="flex-1 px-3 py-2 md:px-4 md:py-3 rounded-lg md:rounded-xl font-semibold text-white transition-all hover:opacity-90 text-sm md:text-base" style="background: #ef4444;"> Xóa </button>
+    </div>
+   </div>
+  </div><!-- Image Viewer Modal -->
+  <div id="image-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+   <div class="modal-overlay absolute inset-0" onclick="hideImageModal()"></div>
+   <div class="relative max-w-4xl w-full mx-4"><button onclick="hideImageModal()" class="absolute top-2 right-2 md:top-4 md:right-4 bg-white text-gray-800 w-8 h-8 md:w-10 md:h-10 rounded-full hover:bg-gray-200 transition-all z-10 font-bold text-sm md:text-base">✕</button> <img id="modal-image" class="w-full h-auto max-h-screen object-contain rounded-lg md:rounded-xl shadow-2xl">
+   </div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      app_title: 'Nhật ký điểm cộng',
+      chemistry_label: 'Hóa Học',
+      physics_label: 'Vật Lý',
+      literature_label: 'Ngữ Văn',
+      background_color: '#667eea',
+      surface_color: '#ffffff',
+      text_color: '#1a1a2e',
+      primary_action: '#667eea',
+      secondary_action: '#764ba2',
+      font_family: 'Quicksand',
+      font_size: 16
+    };
+
+    // App state
+    let allNotes = [];
+    let currentSubject = 'chemistry';
+    let currentDate = new Date().toISOString().split('T')[0];
+    let currentMonth = new Date().toISOString().substring(0, 7);
+    let noteToDelete = null;
+    let isLoading = false;
+    let currentView = 'notes';
+    let summarySubject = 'chemistry';
+    let selectedImageData = null;
+
+    // Subject icons mapping
+    const subjectIcons = {
+      chemistry: '🧪',
+      physics: '⚡',
+      literature: '📖'
+    };
+
+    // Initialize date picker
+    document.getElementById('date-picker').value = currentDate;
+    document.getElementById('month-picker').value = currentMonth;
+
+    // Element SDK initialization
+    const elementConfig = {
+      defaultConfig,
+      onConfigChange: async (config) => {
+        const cfg = { ...defaultConfig, ...config };
+        
+        // Update title
+        document.getElementById('main-title').textContent = '📚 ' + (cfg.app_title || defaultConfig.app_title);
+        
+        // Update tab labels
+        document.getElementById('tab-chemistry').textContent = cfg.chemistry_label || defaultConfig.chemistry_label;
+        document.getElementById('tab-physics').textContent = cfg.physics_label || defaultConfig.physics_label;
+        document.getElementById('tab-literature').textContent = cfg.literature_label || defaultConfig.literature_label;
+        
+        // Update colors
+        const appContainer = document.getElementById('app-container');
+        appContainer.style.background = `linear-gradient(135deg, ${cfg.primary_action || defaultConfig.primary_action} 0%, ${cfg.secondary_action || defaultConfig.secondary_action} 100%)`;
+        
+        // Update surface colors
+        const surfaces = ['date-container', 'add-note-container', 'notes-container', 'stats-container'];
+        surfaces.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.background = cfg.surface_color || defaultConfig.surface_color;
+        });
+        
+        // Update text colors
+        document.querySelectorAll('[style*="color: #1a1a2e"]').forEach(el => {
+          el.style.color = cfg.text_color || defaultConfig.text_color;
+        });
+        
+        // Update font
+        const fontFamily = cfg.font_family || defaultConfig.font_family;
+        document.body.style.fontFamily = `${fontFamily}, sans-serif`;
+        
+        // Update font size
+        const baseSize = cfg.font_size || defaultConfig.font_size;
+        document.body.style.fontSize = `${baseSize}px`;
+        document.getElementById('main-title').style.fontSize = `${baseSize * 2}px`;
+        
+        // Re-render notes with new labels
+        if (currentView === 'notes') {
+          renderNotes();
+        } else {
+          renderMonthlySummary();
+        }
+      },
+      mapToCapabilities: (config) => {
+        const cfg = { ...defaultConfig, ...config };
+        return {
+          recolorables: [
+            {
+              get: () => cfg.primary_action || defaultConfig.primary_action,
+              set: (v) => { cfg.primary_action = v; window.elementSdk.setConfig({ primary_action: v }); }
+            },
+            {
+              get: () => cfg.secondary_action || defaultConfig.secondary_action,
+              set: (v) => { cfg.secondary_action = v; window.elementSdk.setConfig({ secondary_action: v }); }
+            },
+            {
+              get: () => cfg.surface_color || defaultConfig.surface_color,
+              set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => cfg.font_family || defaultConfig.font_family,
+            set: (v) => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+          },
+          fontSizeable: {
+            get: () => cfg.font_size || defaultConfig.font_size,
+            set: (v) => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+          }
+        };
+      },
+      mapToEditPanelValues: (config) => {
+        const cfg = { ...defaultConfig, ...config };
+        return new Map([
+          ['app_title', cfg.app_title || defaultConfig.app_title],
+          ['chemistry_label', cfg.chemistry_label || defaultConfig.chemistry_label],
+          ['physics_label', cfg.physics_label || defaultConfig.physics_label],
+          ['literature_label', cfg.literature_label || defaultConfig.literature_label]
+        ]);
+      }
+    };
+
+    // Data SDK handler
+    const dataHandler = {
+      onDataChanged(data) {
+        allNotes = data;
+        if (currentView === 'notes') {
+          renderNotes();
+        } else {
+          renderMonthlySummary();
+        }
+        updateStats();
+        checkLimit();
+      }
+    };
+
+    // Initialize SDKs
+    async function initApp() {
+      if (window.elementSdk) {
+        window.elementSdk.init(elementConfig);
+      }
+      
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize data SDK');
+        }
+      }
+    }
+
+    initApp();
+
+    // Compress image function - Smart compression
+    function compressImage(file, maxSizeKB = 50) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            
+            let width = img.width;
+            let height = img.height;
+            
+            // Reduce to max 400px for better compression
+            const maxDimension = 400;
+            if (width > height && width > maxDimension) {
+              height = (height * maxDimension) / width;
+              width = maxDimension;
+            } else if (height > maxDimension) {
+              width = (width * maxDimension) / height;
+              height = maxDimension;
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            // Start with moderate quality
+            let quality = 0.5;
+            let result = canvas.toDataURL('image/jpeg', quality);
+            
+            // Reduce quality gradually
+            while (result.length > maxSizeKB * 1024 * 1.37 && quality > 0.1) {
+              quality -= 0.05;
+              result = canvas.toDataURL('image/jpeg', quality);
+            }
+            
+            // Final check
+            if (result.length > maxSizeKB * 1024 * 1.37) {
+              reject(new Error('too_large'));
+            } else {
+              resolve(result);
+            }
+          };
+          img.onerror = () => reject(new Error('image_error'));
+          img.src = e.target.result;
+        };
+        reader.onerror = () => reject(new Error('read_error'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Toggle dropdown
+    function toggleDropdown(subject) {
+      const dropdown = document.getElementById(`dropdown-${subject}`);
+      const allDropdowns = document.querySelectorAll('.dropdown-menu');
+      
+      // Close other dropdowns
+      allDropdowns.forEach(d => {
+        if (d.id !== `dropdown-${subject}`) {
+          d.classList.remove('show');
+        }
+      });
+      
+      // Toggle current dropdown
+      dropdown.classList.toggle('show');
+    }
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dropdown')) {
+        document.querySelectorAll('.dropdown-menu').forEach(d => {
+          d.classList.remove('show');
+        });
+      }
+    });
+
+    // Select tab
+    function selectTab(subject, type) {
+      const config = window.elementSdk?.config || defaultConfig;
+      
+      // Close dropdown
+      document.querySelectorAll('.dropdown-menu').forEach(d => {
+        d.classList.remove('show');
+      });
+      
+      currentSubject = subject;
+      
+      if (type === 'summary') {
+        // Summary view
+        currentView = 'summary';
+        summarySubject = subject;
+        document.getElementById('notes-view').classList.add('hidden');
+        document.getElementById('add-note-section').classList.add('hidden');
+        document.getElementById('date-selector').classList.add('hidden');
+        document.getElementById('month-selector').classList.remove('hidden');
+        document.getElementById('summary-view').classList.remove('hidden');
+        renderMonthlySummary();
+      } else {
+        // Notes view
+        currentView = 'notes';
+        document.getElementById('summary-view').classList.add('hidden');
+        document.getElementById('month-selector').classList.add('hidden');
+        document.getElementById('date-selector').classList.remove('hidden');
+        document.getElementById('notes-view').classList.remove('hidden');
+        document.getElementById('add-note-section').classList.remove('hidden');
+        renderNotes();
+      }
+      
+      // Update active state
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('tab-active');
+        b.style.background = '#f8f9fa';
+        b.style.color = config.text_color || defaultConfig.text_color;
+      });
+      
+      const activeBtn = document.querySelector(`.dropdown:has(#dropdown-${subject}) .tab-btn`);
+      if (activeBtn) {
+        activeBtn.classList.add('tab-active');
+      }
+    }
+
+    // Make functions global
+    window.toggleDropdown = toggleDropdown;
+    window.selectTab = selectTab;
+
+    // Get subject label
+    function getSubjectLabel(subject) {
+      const config = window.elementSdk?.config || defaultConfig;
+      const labels = {
+        chemistry: config.chemistry_label || defaultConfig.chemistry_label,
+        physics: config.physics_label || defaultConfig.physics_label,
+        literature: config.literature_label || defaultConfig.literature_label
+      };
+      return labels[subject] || subject;
+    }
+
+    // Render notes
+    function renderNotes() {
+      const notesList = document.getElementById('notes-list');
+      const emptyState = document.getElementById('empty-state');
+      const config = window.elementSdk?.config || defaultConfig;
+      
+      const filteredNotes = allNotes.filter(note => 
+        note.date === currentDate && note.subject === currentSubject
+      ).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      if (filteredNotes.length === 0) {
+        notesList.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      
+      // Create a map of existing elements
+      const existingCards = new Map();
+      notesList.querySelectorAll('.note-card').forEach(card => {
+        existingCards.set(card.dataset.id, card);
+      });
+
+      // Update or create cards
+      const currentIds = new Set();
+      filteredNotes.forEach((note, index) => {
+        currentIds.add(note.__backendId);
+        
+        if (existingCards.has(note.__backendId)) {
+          // Update existing card
+          const card = existingCards.get(note.__backendId);
+          const noteText = card.querySelector('.note-text');
+          const timeText = card.querySelector('.time-text');
+          if (noteText) noteText.textContent = note.note;
+          if (timeText) timeText.textContent = formatTime(note.created_at);
+          existingCards.delete(note.__backendId);
+        } else {
+          // Create new card
+          const card = createNoteCard(note);
+          if (index === 0) {
+            notesList.prepend(card);
+          } else {
+            const prevNote = filteredNotes[index - 1];
+            const prevCard = notesList.querySelector(`[data-id="${prevNote.__backendId}"]`);
+            if (prevCard) {
+              prevCard.after(card);
+            } else {
+              notesList.appendChild(card);
+            }
+          }
+        }
+      });
+
+      // Remove cards that no longer exist
+      existingCards.forEach(card => card.remove());
+    }
+
+    // Create note card element
+    function createNoteCard(note) {
+      const config = window.elementSdk?.config || defaultConfig;
+      const card = document.createElement('div');
+      card.className = 'note-card rounded-lg md:rounded-xl p-3 md:p-4 border-2 relative';
+      card.dataset.id = note.__backendId;
+      card.style.borderColor = '#e0e0e0';
+      card.style.background = '#fafafa';
+      
+      const imageHtml = note.image_data ? `
+        <img src="${note.image_data}" alt="Ảnh đính kèm" class="w-full h-40 md:h-48 object-cover rounded-lg mt-2 md:mt-3 cursor-pointer hover:opacity-90 transition-all" onclick="showImageModal('${note.image_data.replace(/'/g, "\\'")}')">
+      ` : '';
+      
+      card.innerHTML = `
+        <div class="flex items-start gap-2 md:gap-4">
+          <div class="subject-icon flex-shrink-0" style="width: 40px; height: 40px; background: linear-gradient(135deg, ${config.primary_action || defaultConfig.primary_action} 0%, ${config.secondary_action || defaultConfig.secondary_action} 100%); font-size: 20px;">
+            ${subjectIcons[note.subject]}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1 md:mb-2">
+              <span class="font-semibold text-sm md:text-base" style="color: ${config.text_color || defaultConfig.text_color};">${getSubjectLabel(note.subject)}</span>
+              <span class="time-text text-xs md:text-sm text-gray-500">${formatTime(note.created_at)}</span>
+            </div>
+            <p class="note-text whitespace-pre-wrap text-sm md:text-base" style="color: ${config.text_color || defaultConfig.text_color};">${note.note}</p>
+            ${imageHtml}
+          </div>
+          <button class="delete-btn p-1 md:p-2 rounded-lg hover:bg-red-100 transition-all flex-shrink-0" onclick="showDeleteModal('${note.__backendId}')">
+            <span class="text-red-500 text-lg md:text-xl">🗑️</span>
+          </button>
+        </div>
+      `;
+      
+      return card;
+    }
+
+    // Format time
+    function formatTime(isoString) {
+      const date = new Date(isoString);
+      return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Update statistics
+    function updateStats() {
+      const todayNotes = allNotes.filter(note => note.date === currentDate);
+      
+      document.getElementById('chemistry-count').textContent = todayNotes.filter(n => n.subject === 'chemistry').length;
+      document.getElementById('physics-count').textContent = todayNotes.filter(n => n.subject === 'physics').length;
+      document.getElementById('literature-count').textContent = todayNotes.filter(n => n.subject === 'literature').length;
+    }
+
+    // Check limit
+    function checkLimit() {
+      const warning = document.getElementById('limit-warning');
+      if (allNotes.length >= 999) {
+        warning.classList.remove('hidden');
+      } else {
+        warning.classList.add('hidden');
+      }
+    }
+
+    // Monthly summary rendering
+    function renderMonthlySummary() {
+      const config = window.elementSdk?.config || defaultConfig;
+      const monthNotes = allNotes.filter(note => 
+        note.date.startsWith(currentMonth) && note.subject === summarySubject
+      ).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      
+      const summaryStats = document.getElementById('summary-stats');
+      const summaryContent = document.getElementById('summary-content');
+      const summaryEmpty = document.getElementById('summary-empty');
+      const summaryTitle = document.getElementById('summary-title');
+      
+      // Update title
+      const subjectLabel = getSubjectLabel(summarySubject);
+      const subjectIcon = subjectIcons[summarySubject];
+      summaryTitle.innerHTML = `<span class="text-xl md:text-2xl">${subjectIcon}</span> Tổng hợp ${subjectLabel} theo tháng`;
+      
+      if (monthNotes.length === 0) {
+        summaryStats.innerHTML = '';
+        summaryContent.innerHTML = '';
+        summaryEmpty.classList.remove('hidden');
+        return;
+      }
+      
+      summaryEmpty.classList.add('hidden');
+      
+      // Show total count
+      summaryStats.innerHTML = `
+        <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg md:rounded-xl p-4 md:p-5 text-center">
+          <div class="text-3xl md:text-4xl mb-2">${subjectIcon}</div>
+          <div class="font-bold text-2xl md:text-3xl text-purple-600">${monthNotes.length}</div>
+          <div class="text-sm md:text-base text-gray-600">Tổng số ghi chú trong tháng</div>
+        </div>
+      `;
+      
+      // Group by date
+      const notesByDate = {};
+      monthNotes.forEach(note => {
+        if (!notesByDate[note.date]) {
+          notesByDate[note.date] = [];
+        }
+        notesByDate[note.date].push(note);
+      });
+      
+      // Sort dates in descending order
+      const sortedDates = Object.keys(notesByDate).sort((a, b) => b.localeCompare(a));
+      
+      summaryContent.innerHTML = sortedDates.map(date => {
+        const notes = notesByDate[date];
+        const dateObj = new Date(date);
+        const dateStr = dateObj.toLocaleDateString('vi-VN', { 
+          weekday: 'long',
+          day: 'numeric', 
+          month: 'long',
+          year: 'numeric'
+        });
+        
+        return `
+          <div class="border-2 rounded-lg md:rounded-xl p-3 md:p-4" style="border-color: #e0e0e0;">
+            <h4 class="font-bold text-base md:text-lg mb-3 flex items-center gap-2" style="color: ${config.text_color || defaultConfig.text_color};">
+              <span class="text-lg md:text-xl">📅</span>
+              <span>${dateStr} - ${notes.length} ghi chú</span>
+            </h4>
+            <div class="space-y-2 md:space-y-3">
+              ${notes.map(note => {
+                const timeStr = formatTime(note.created_at);
+                const imageHtml = note.image_data ? `<img src="${note.image_data}" alt="Ảnh đính kèm" class="w-full h-32 md:h-40 object-cover rounded-lg mt-2 md:mt-3 cursor-pointer hover:opacity-90 transition-all" onclick="showImageModal('${note.image_data.replace(/'/g, "\\'")}')">` : '';
+                
+                return `
+                  <div class="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-3 md:p-4 hover:shadow-md transition-all">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-xs md:text-sm text-gray-500">🕐 ${timeStr}</span>
+                    </div>
+                    <p class="whitespace-pre-wrap text-sm md:text-base" style="color: ${config.text_color || defaultConfig.text_color};">${note.note}</p>
+                    ${imageHtml}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    // Month picker change
+    document.getElementById('month-picker').addEventListener('change', (e) => {
+      currentMonth = e.target.value;
+      renderMonthlySummary();
+    });
+
+    // Date picker change
+    document.getElementById('date-picker').addEventListener('change', (e) => {
+      currentDate = e.target.value;
+      renderNotes();
+      updateStats();
+    });
+
+    // Today button
+    document.getElementById('today-btn').addEventListener('click', () => {
+      currentDate = new Date().toISOString().split('T')[0];
+      document.getElementById('date-picker').value = currentDate;
+      renderNotes();
+      updateStats();
+    });
+
+    // Image upload handling
+    document.getElementById('image-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      
+      if (file.size > 5000000) {
+        showToast('⚠️ Ảnh quá lớn! Chọn ảnh dưới 5MB', 'error');
+        e.target.value = '';
+        return;
+      }
+      
+      try {
+        showToast('🔄 Đang xử lý ảnh...', 'info');
+        selectedImageData = await compressImage(file, 50);
+        document.getElementById('preview-img').src = selectedImageData;
+        document.getElementById('image-preview').classList.remove('hidden');
+        showToast('✅ Ảnh sẵn sàng!', 'success');
+      } catch (error) {
+        if (error.message === 'too_large') {
+          showToast('❌ Ảnh vẫn quá lớn sau nén! Hãy chọn ảnh đơn giản hơn (chụp màn hình, không phải ảnh từ camera)', 'error');
+        } else {
+          showToast('❌ Không thể xử lý ảnh này!', 'error');
+        }
+        e.target.value = '';
+      }
+    });
+    
+    // Remove image
+    document.getElementById('remove-image-btn').addEventListener('click', () => {
+      selectedImageData = null;
+      document.getElementById('image-input').value = '';
+      document.getElementById('image-preview').classList.add('hidden');
+    });
+    
+    // Add note
+    document.getElementById('add-note-btn').addEventListener('click', async () => {
+      const input = document.getElementById('note-input');
+      const noteText = input.value.trim();
+      const addBtn = document.getElementById('add-note-btn');
+      
+      if (!noteText || isLoading) return;
+      
+      if (allNotes.length >= 999) {
+        return;
+      }
+      
+      isLoading = true;
+      addBtn.disabled = true;
+      addBtn.innerHTML = '<span class="animate-spin">⏳</span> Đang lưu...';
+      
+      const newNote = {
+        date: currentDate,
+        subject: currentSubject,
+        note: noteText,
+        image_data: selectedImageData || '',
+        created_at: new Date().toISOString()
+      };
+      
+      if (window.dataSdk) {
+        const result = await window.dataSdk.create(newNote);
+        if (result.isOk) {
+          input.value = '';
+          selectedImageData = null;
+          document.getElementById('image-input').value = '';
+          document.getElementById('image-preview').classList.add('hidden');
+          showToast('✅ Lưu thành công! 🎉', 'success');
+        } else {
+          showToast('❌ Không lưu được! Ảnh quá lớn - hãy thử không thêm ảnh hoặc chọn ảnh đơn giản hơn', 'error');
+        }
+      }
+      
+      isLoading = false;
+      addBtn.disabled = false;
+      addBtn.innerHTML = '<span>➕</span> Lưu ghi chú';
+    });
+
+    // Delete modal functions
+    function showDeleteModal(noteId) {
+      noteToDelete = allNotes.find(n => n.__backendId === noteId);
+      document.getElementById('delete-modal').classList.remove('hidden');
+    }
+
+    function hideDeleteModal() {
+      noteToDelete = null;
+      document.getElementById('delete-modal').classList.add('hidden');
+    }
+
+    // Confirm delete
+    document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+      if (!noteToDelete || isLoading) return;
+      
+      isLoading = true;
+      const confirmBtn = document.getElementById('confirm-delete-btn');
+      confirmBtn.textContent = 'Đang xóa...';
+      confirmBtn.disabled = true;
+      
+      if (window.dataSdk) {
+        const result = await window.dataSdk.delete(noteToDelete);
+        if (!result.isOk) {
+          showToast('Có lỗi xảy ra khi xóa!', 'error');
+        } else {
+          showToast('Đã xóa ghi chú!', 'success');
+        }
+      }
+      
+      isLoading = false;
+      confirmBtn.textContent = 'Xóa';
+      confirmBtn.disabled = false;
+      hideDeleteModal();
+    });
+
+    // Toast notification
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        error: 'bg-red-500 text-white',
+        success: 'bg-green-500 text-white',
+        info: 'bg-blue-500 text-white'
+      };
+      toast.className = `fixed bottom-4 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-xl shadow-lg z-50 font-medium ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Image modal functions
+    function showImageModal(imageSrc) {
+      document.getElementById('modal-image').src = imageSrc;
+      document.getElementById('image-modal').classList.remove('hidden');
+    }
+    
+    function hideImageModal() {
+      document.getElementById('image-modal').classList.add('hidden');
+    }
+    
+    // Make functions global
+    window.showImageModal = showImageModal;
+    window.hideImageModal = hideImageModal;
+    window.showDeleteModal = showDeleteModal;
+    window.hideDeleteModal = hideDeleteModal;
+    
+    // Keyboard shortcut
+    document.getElementById('note-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) {
+        document.getElementById('add-note-btn').click();
+      }
+    });
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bb4e72a931a9f8f',t:'MTc2Nzk3MTg2Mi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
